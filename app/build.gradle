@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Imzo ma'lumotlari GitHub Secrets'dan (muhit o'zgaruvchilari orqali) olinadi.
+def keystoreFile = System.getenv('KEYSTORE_FILE')
+def hasSigning = keystoreFile != null && new File(keystoreFile).exists()
+
+android {
+    namespace 'uz.dokon.hisobi'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uz.dokon.hisobi'
+        minSdk 24
+        targetSdk 34
+        // GitHub'da har yig'ishda raqam o'zi oshadi (1, 2, 3 ...).
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (hasSigning) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
