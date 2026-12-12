@@ -11,18 +11,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      
 
-      - name: Imzo kalitini tayyorlash
+      - name: Imzo kalitini tayyorlash va tekshirish
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          F="$RUNNER_TEMP/release-key.jks"
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 secret topilmadi. Settings > Secrets and variables > Actions bo'limiga qo'shing."
+            echo "::error::KEYSTORE_BASE64 secret bo'sh yoki topilmadi."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/dokon-release.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/dokon-release.jks" >> "$GITHUB_ENV"
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$F" || true
+          SUM=$(sha256sum "$F" | cut -d' ' -f1)
+          if [ "$SUM" != "74c91da440a5fbcafc567ef5765ad55934182c276a0826c18d87d31ddd8ddf6e" ]; then
+            echo "::error::KEYSTORE_BASE64 noto'g'ri nusxalangan (chala yoki ortiqcha matn bor). Uni KEYSTORE_BASE64.txt faylidan qayta qo'ying."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$F" -storepass "$KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::KEYSTORE_PASSWORD noto'g'ri."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$F" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::KEY_ALIAS noto'g'ri."
+            exit 1
+          fi
+          if [ "$KEY_PASSWORD" != "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEY_PASSWORD noto'g'ri (KEYSTORE_PASSWORD bilan bir xil bo'lishi kerak)."
+            exit 1
+          fi
+          echo "Kalit to'g'ri."
+          echo "KEYSTORE_FILE=$F" >> "$GITHUB_ENV"
 
       - name: APK yig'ish
         env:
@@ -34,7 +55,7 @@ jobs:
 
       - name: Kalit faylini o'chirish
         if: always()
-        run: rm -f "$RUNNER_TEMP/dokon-release.jks"
+        run: rm -f "$RUNNER_TEMP/release-key.jks"
 
       - uses: actions/upload-artifact@v4
         with:
