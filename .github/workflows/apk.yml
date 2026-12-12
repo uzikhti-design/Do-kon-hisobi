@@ -21,7 +21,7 @@ jobs:
             echo "::error::KEYSTORE_BASE64 secret topilmadi. Settings > Secrets and variables > Actions bo'limiga qo'shing."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dokon-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/dokon-release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/dokon-release.jks" >> "$GITHUB_ENV"
 
       - name: APK yig'ish
