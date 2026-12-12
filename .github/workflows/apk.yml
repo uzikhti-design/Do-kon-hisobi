@@ -1,0 +1,42 @@
+name: APK yig'ish
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+
+      - name: Imzo kalitini tayyorlash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret topilmadi. Settings > Secrets and variables > Actions bo'limiga qo'shing."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dokon-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/dokon-release.jks" >> "$GITHUB_ENV"
+
+      - name: APK yig'ish
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+
+      - name: Kalit faylini o'chirish
+        if: always()
+        run: rm -f "$RUNNER_TEMP/dokon-release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dokon-hisobi-apk
+          path: app/build/outputs/apk/release/app-release.apk
